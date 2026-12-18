@@ -1,0 +1,546 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile storing role and contact metadata (PII isolated to owner and admin).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "worker"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "inactive"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "status", "createdAt", "updatedAt"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Trusted administrator lookup document used by RBAC security rules.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "grantedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "Worker": {
+      "title": "Worker",
+      "description": "Admin-managed worker roster entry linked to a verified Google account.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "authUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "email", "authUid", "active", "createdAt", "updatedAt"]
+    },
+    "SheetSettings": {
+      "title": "SheetSettings",
+      "description": "Admin-only Google Sheets and Drive synchronization settings.",
+      "type": "object",
+      "properties": {
+        "spreadsheetId": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "spreadsheetName": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "sheetName": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "idColumn": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "imageColumn": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "commentColumn": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "autoSyncEnabled": {
+          "type": "boolean"
+        },
+        "autoSyncIntervalMinutes": {
+          "type": "number"
+        },
+        "lastSyncIso": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "lastSyncStatus": {
+          "type": "string",
+          "enum": ["idle", "success", "error"]
+        },
+        "lastSyncMessage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "lastSyncedCount": {
+          "type": "number"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "spreadsheetId",
+        "spreadsheetName",
+        "sheetName",
+        "idColumn",
+        "imageColumn",
+        "commentColumn",
+        "autoSyncEnabled",
+        "autoSyncIntervalMinutes",
+        "lastSyncIso",
+        "lastSyncStatus",
+        "lastSyncMessage",
+        "lastSyncedCount",
+        "updatedBy",
+        "updatedAt"
+      ]
+    },
+    "SheetRecord": {
+      "title": "SheetRecord",
+      "description": "Admin-only synchronized record from Google Sheets containing only ID, Image, and COMMENT fields.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sheetRowId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "spreadsheetId": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "sheetName": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "rowNumber": {
+          "type": "number"
+        },
+        "imageRaw": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "driveFileId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "imageStatus": {
+          "type": "string",
+          "enum": ["cached", "drive_ready", "external_url", "missing", "error"]
+        },
+        "imageError": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "comment": {
+          "type": "string",
+          "maxLength": 10000
+        },
+        "commentMissing": {
+          "type": "boolean"
+        },
+        "usedInBatchId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "syncedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "sheetRowId",
+        "spreadsheetId",
+        "sheetName",
+        "rowNumber",
+        "imageRaw",
+        "driveFileId",
+        "imageStatus",
+        "imageError",
+        "comment",
+        "commentMissing",
+        "usedInBatchId",
+        "syncedAt",
+        "updatedAt"
+      ]
+    },
+    "DailyBatch": {
+      "title": "DailyBatch",
+      "description": "Admin-only daily task batch grouping up to 40+ posts for distribution to workers.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "batchDate": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "totalPosts": {
+          "type": "number"
+        },
+        "assignedPosts": {
+          "type": "number"
+        },
+        "completedPosts": {
+          "type": "number"
+        },
+        "allowMultiAssign": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "active", "completed"]
+        },
+        "workerCount": {
+          "type": "number"
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "batchDate",
+        "totalPosts",
+        "assignedPosts",
+        "completedPosts",
+        "allowMultiAssign",
+        "status",
+        "workerCount",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TaskAssignment": {
+      "title": "TaskAssignment",
+      "description": "Single assigned post for a specific worker containing strictly Image and COMMENT fields.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "batchId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "batchDate": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "batchName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "postId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "sequenceNumber": {
+          "type": "number"
+        },
+        "workerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workerName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "workerEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "workerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "imageRaw": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "driveFileId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "imageStatus": {
+          "type": "string",
+          "enum": ["cached", "drive_ready", "external_url", "missing", "error"]
+        },
+        "imageError": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "comment": {
+          "type": "string",
+          "maxLength": 10000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "completed", "error"]
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "errorNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "batchId",
+        "batchDate",
+        "batchName",
+        "postId",
+        "sequenceNumber",
+        "workerId",
+        "workerName",
+        "workerEmail",
+        "workerUid",
+        "imageRaw",
+        "driveFileId",
+        "imageStatus",
+        "imageError",
+        "comment",
+        "status",
+        "completedAt",
+        "errorNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CompletionRecord": {
+      "title": "CompletionRecord",
+      "description": "Immutable completion audit record keyed deterministically to prevent duplicate completions.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assignmentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "batchId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "batchDate": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "postId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "workerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workerEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "workerName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed"]
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "assignmentId",
+        "batchId",
+        "batchDate",
+        "postId",
+        "workerId",
+        "workerUid",
+        "workerEmail",
+        "workerName",
+        "status",
+        "completedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user accounts with strict PII isolation to owner and admin."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Trusted admin role grants checked by isAdmin()."
+    },
+    "/workers/{workerId}": {
+      "schema": { "$ref": "#/entities/Worker" },
+      "description": "Admin-managed worker directory with verified email claim support."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SheetSettings" },
+      "description": "Admin-only Google Sheets integration configuration."
+    },
+    "/sheetRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/SheetRecord" },
+      "description": "Admin-only synced spreadsheet staging records."
+    },
+    "/batches/{batchId}": {
+      "schema": { "$ref": "#/entities/DailyBatch" },
+      "description": "Admin-only daily task batches."
+    },
+    "/assignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/TaskAssignment" },
+      "description": "Worker-scoped task assignments containing only Image and COMMENT fields."
+    },
+    "/completions/{completionId}": {
+      "schema": { "$ref": "#/entities/CompletionRecord" },
+      "description": "Immutable completion tracking records with atomic assignment status sync."
+    }
+  }
+}

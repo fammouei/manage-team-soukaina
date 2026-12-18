@@ -1,0 +1,8 @@
+{
+  "name": "Story to AdSense Article Converter",
+  "description": "Converts stories into AdSense-safe article layouts with styled story cards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

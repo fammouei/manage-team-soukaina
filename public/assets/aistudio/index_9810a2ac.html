@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Story to AdSense Article Converter</title>
+    <meta name="description" content="Converts stories into AdSense-safe article layouts with styled story cards." />
+    <meta property="og:title" content="Story to AdSense Article Converter" />
+    <meta property="og:description" content="Converts stories into AdSense-safe article layouts with styled story cards." />
+    <script>
+      // Safeguard window.fetch to prevent runtime TypeErrors in sandboxed/iframe environments
+      (function() {
+        try {
+          var originalFetch = window.fetch;
+          var currentFetch = originalFetch;
+          Object.defineProperty(window, 'fetch', {
+            get: function() { return currentFetch; },
+            set: function(v) { currentFetch = v; },
+            configurable: true,
+            enumerable: true
+          });
+        } catch (e) {
+          console.warn("Could not define writable window.fetch:", e);
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

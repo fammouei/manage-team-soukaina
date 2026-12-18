@@ -1,0 +1,498 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Primitive Helpers (Phase 3)
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true && request.auth.token.email is string;
+    }
+
+    function userEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && userEmailLower() == 'fammouei@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // =========================================================================
+    // Validation Blueprints (Pillar 2 — synchronized with firebase-blueprint.json)
+    // =========================================================================
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        data.role in ['admin', 'worker'] &&
+        data.status in ['active', 'inactive'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminGrant(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        isValidId(data.grantedBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidWorker(data) {
+      return data.keys().hasAll(['id', 'name', 'email', 'authUid', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'name', 'email', 'authUid', 'active', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.authUid is string && data.authUid.size() <= 128 &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSheetSettings(data) {
+      return data.keys().hasAll([
+          'spreadsheetId', 'spreadsheetName', 'sheetName',
+          'idColumn', 'imageColumn', 'commentColumn',
+          'autoSyncEnabled', 'autoSyncIntervalMinutes',
+          'lastSyncIso', 'lastSyncStatus', 'lastSyncMessage', 'lastSyncedCount',
+          'updatedBy', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'spreadsheetId', 'spreadsheetName', 'sheetName',
+          'idColumn', 'imageColumn', 'commentColumn',
+          'autoSyncEnabled', 'autoSyncIntervalMinutes',
+          'lastSyncIso', 'lastSyncStatus', 'lastSyncMessage', 'lastSyncedCount',
+          'updatedBy', 'updatedAt'
+        ]) &&
+        data.spreadsheetId is string && data.spreadsheetId.size() <= 256 &&
+        data.spreadsheetName is string && data.spreadsheetName.size() <= 256 &&
+        data.sheetName is string && data.sheetName.size() <= 256 &&
+        data.idColumn is string && data.idColumn.size() <= 100 &&
+        data.imageColumn is string && data.imageColumn.size() <= 100 &&
+        data.commentColumn is string && data.commentColumn.size() <= 100 &&
+        data.autoSyncEnabled is bool &&
+        data.autoSyncIntervalMinutes is number && data.autoSyncIntervalMinutes >= 1 && data.autoSyncIntervalMinutes <= 1440 &&
+        data.lastSyncIso is string && data.lastSyncIso.size() <= 64 &&
+        data.lastSyncStatus in ['idle', 'success', 'error'] &&
+        data.lastSyncMessage is string && data.lastSyncMessage.size() <= 500 &&
+        data.lastSyncedCount is number && data.lastSyncedCount >= 0 && data.lastSyncedCount <= 100000 &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSheetRecord(data) {
+      return data.keys().hasAll([
+          'id', 'sheetRowId', 'spreadsheetId', 'sheetName', 'rowNumber',
+          'imageRaw', 'driveFileId', 'imageStatus', 'imageError',
+          'comment', 'commentMissing', 'usedInBatchId', 'syncedAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'sheetRowId', 'spreadsheetId', 'sheetName', 'rowNumber',
+          'imageRaw', 'driveFileId', 'imageStatus', 'imageError',
+          'comment', 'commentMissing', 'usedInBatchId', 'syncedAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.sheetRowId is string && data.sheetRowId.size() >= 1 && data.sheetRowId.size() <= 128 &&
+        data.spreadsheetId is string && data.spreadsheetId.size() >= 1 && data.spreadsheetId.size() <= 256 &&
+        data.sheetName is string && data.sheetName.size() >= 1 && data.sheetName.size() <= 256 &&
+        data.rowNumber is number && data.rowNumber >= 1 && data.rowNumber <= 100000 &&
+        data.imageRaw is string && data.imageRaw.size() <= 2048 &&
+        data.driveFileId is string && data.driveFileId.size() <= 128 &&
+        data.imageStatus in ['cached', 'drive_ready', 'external_url', 'missing', 'error'] &&
+        data.imageError is string && data.imageError.size() <= 500 &&
+        data.comment is string && data.comment.size() <= 10000 &&
+        data.commentMissing is bool &&
+        data.usedInBatchId is string && data.usedInBatchId.size() <= 128 &&
+        data.syncedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDailyBatch(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'batchDate', 'totalPosts', 'assignedPosts', 'completedPosts',
+          'allowMultiAssign', 'status', 'workerCount', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'batchDate', 'totalPosts', 'assignedPosts', 'completedPosts',
+          'allowMultiAssign', 'status', 'workerCount', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        isValidDateString(data.batchDate) &&
+        data.totalPosts is number && data.totalPosts >= 0 && data.totalPosts <= 500 &&
+        data.assignedPosts is number && data.assignedPosts >= 0 && data.assignedPosts <= 500 &&
+        data.completedPosts is number && data.completedPosts >= 0 && data.completedPosts <= 500 &&
+        data.allowMultiAssign is bool &&
+        data.status in ['draft', 'active', 'completed'] &&
+        data.workerCount is number && data.workerCount >= 0 && data.workerCount <= 100 &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTaskAssignment(data) {
+      return data.keys().hasAll([
+          'id', 'batchId', 'batchDate', 'batchName', 'postId', 'sequenceNumber',
+          'workerId', 'workerName', 'workerEmail', 'workerUid',
+          'imageRaw', 'driveFileId', 'imageStatus', 'imageError', 'comment',
+          'status', 'completedAt', 'errorNote', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'batchId', 'batchDate', 'batchName', 'postId', 'sequenceNumber',
+          'workerId', 'workerName', 'workerEmail', 'workerUid',
+          'imageRaw', 'driveFileId', 'imageStatus', 'imageError', 'comment',
+          'status', 'completedAt', 'errorNote', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.batchId) &&
+        isValidDateString(data.batchDate) &&
+        data.batchName is string && data.batchName.size() >= 1 && data.batchName.size() <= 160 &&
+        data.postId is string && data.postId.size() >= 1 && data.postId.size() <= 128 &&
+        data.sequenceNumber is number && data.sequenceNumber >= 1 && data.sequenceNumber <= 500 &&
+        isValidId(data.workerId) &&
+        data.workerName is string && data.workerName.size() >= 1 && data.workerName.size() <= 120 &&
+        data.workerEmail is string && data.workerEmail.size() >= 3 && data.workerEmail.size() <= 254 &&
+        data.workerUid is string && data.workerUid.size() <= 128 &&
+        data.imageRaw is string && data.imageRaw.size() <= 2048 &&
+        data.driveFileId is string && data.driveFileId.size() <= 128 &&
+        data.imageStatus in ['cached', 'drive_ready', 'external_url', 'missing', 'error'] &&
+        data.imageError is string && data.imageError.size() <= 500 &&
+        data.comment is string && data.comment.size() <= 10000 &&
+        data.status in ['waiting', 'completed', 'error'] &&
+        (data.completedAt == null || data.completedAt is timestamp) &&
+        data.errorNote is string && data.errorNote.size() <= 500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCompletionRecord(data) {
+      return data.keys().hasAll([
+          'id', 'assignmentId', 'batchId', 'batchDate', 'postId',
+          'workerId', 'workerUid', 'workerEmail', 'workerName',
+          'status', 'completedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'assignmentId', 'batchId', 'batchDate', 'postId',
+          'workerId', 'workerUid', 'workerEmail', 'workerName',
+          'status', 'completedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.assignmentId) &&
+        isValidId(data.batchId) &&
+        isValidDateString(data.batchDate) &&
+        data.postId is string && data.postId.size() >= 1 && data.postId.size() <= 128 &&
+        isValidId(data.workerId) &&
+        isValidId(data.workerUid) &&
+        data.workerEmail is string && data.workerEmail.size() >= 3 && data.workerEmail.size() <= 254 &&
+        data.workerName is string && data.workerName.size() >= 1 && data.workerName.size() <= 120 &&
+        data.status == 'completed' &&
+        data.completedAt is timestamp;
+    }
+
+    function isAssignedToCurrentUser(data) {
+      return isVerifiedUser() && (
+        data.workerUid == request.auth.uid ||
+        data.workerEmail == userEmailLower()
+      );
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    // 1. /users/{userId} — PII strictly isolated to owner and admin
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().email == userEmailLower() &&
+            incoming().role == 'worker' &&
+            incoming().status == 'active'
+          )
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'status', 'updatedAt'])) ||
+          (isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().status == existing().status &&
+            incoming().email == existing().email &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 2. /admins/{userId} — Admin RBAC registry
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+        isValidAdminGrant(incoming()) &&
+        incoming().uid == userId &&
+        incoming().grantedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+
+      allow update: if false;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 3. /workers/{workerId} — Admin-managed worker directory
+    match /workers/{workerId} {
+      allow get: if isValidId(workerId) && (
+        isAdmin() ||
+        (isVerifiedUser() && (existing().authUid == request.auth.uid || existing().email == userEmailLower()))
+      );
+
+      allow list: if isAdmin() || (
+        isVerifiedUser() && (resource.data.authUid == request.auth.uid || resource.data.email == userEmailLower())
+      );
+
+      allow create: if isValidId(workerId) &&
+        isValidWorker(incoming()) &&
+        incoming().id == workerId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(workerId) &&
+        isValidWorker(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'authUid', 'active', 'updatedAt'])) ||
+          // Action: Worker claims their pre-created roster profile on first verified login
+          (existing().email == userEmailLower() &&
+            existing().authUid == '' &&
+            incoming().authUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['authUid', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(workerId) && isAdmin();
+    }
+
+    // 4. /settings/{settingId} — Admin-only Google Sheets & Drive configuration
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(settingId) &&
+        isValidSheetSettings(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isValidId(settingId) &&
+        isValidSheetSettings(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'spreadsheetId', 'spreadsheetName', 'sheetName',
+          'idColumn', 'imageColumn', 'commentColumn',
+          'autoSyncEnabled', 'autoSyncIntervalMinutes',
+          'lastSyncIso', 'lastSyncStatus', 'lastSyncMessage', 'lastSyncedCount',
+          'updatedBy', 'updatedAt'
+        ]) &&
+        isAdmin();
+
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    // 5. /sheetRecords/{recordId} — Admin-only staging records from Google Sheets
+    match /sheetRecords/{recordId} {
+      allow get: if isValidId(recordId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(recordId) &&
+        isValidSheetRecord(incoming()) &&
+        incoming().id == recordId &&
+        incoming().syncedAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isValidId(recordId) &&
+        isValidSheetRecord(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().sheetRowId == existing().sheetRowId &&
+        incoming().syncedAt == existing().syncedAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'spreadsheetId', 'sheetName', 'rowNumber',
+          'imageRaw', 'driveFileId', 'imageStatus', 'imageError',
+          'comment', 'commentMissing', 'usedInBatchId', 'updatedAt'
+        ]) &&
+        isAdmin();
+
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    // 6. /batches/{batchId} — Admin-only daily batches
+    match /batches/{batchId} {
+      allow get: if isValidId(batchId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(batchId) &&
+        isValidDailyBatch(incoming()) &&
+        incoming().id == batchId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isValidId(batchId) &&
+        isValidDailyBatch(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'batchDate', 'totalPosts', 'assignedPosts', 'completedPosts',
+          'allowMultiAssign', 'status', 'workerCount', 'updatedAt'
+        ]) &&
+        isAdmin();
+
+      allow delete: if isValidId(batchId) && isAdmin();
+    }
+
+    // 7. /assignments/{assignmentId} — Worker-scoped assigned posts (Image & COMMENT only)
+    match /assignments/{assignmentId} {
+      allow get: if isValidId(assignmentId) && (
+        isAdmin() || isAssignedToCurrentUser(existing())
+      );
+
+      allow list: if isAdmin() || isAssignedToCurrentUser(resource.data);
+
+      allow create: if isValidId(assignmentId) &&
+        isValidTaskAssignment(incoming()) &&
+        incoming().id == assignmentId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().status == 'waiting' &&
+        incoming().completedAt == null &&
+        isAdmin() &&
+        existsAfter(/databases/$(database)/documents/batches/$(incoming().batchId));
+
+      allow update: if isVerifiedUser() &&
+        isValidId(assignmentId) &&
+        isValidTaskAssignment(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().batchId == existing().batchId &&
+        incoming().postId == existing().postId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Admin override / reassignment / reopen
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'sequenceNumber', 'workerId', 'workerName', 'workerEmail', 'workerUid',
+            'imageRaw', 'driveFileId', 'imageStatus', 'imageError', 'comment',
+            'status', 'completedAt', 'errorNote', 'updatedAt'
+          ])) ||
+          // Tier 2 Action A: Assigned Worker marks waiting/error task as completed (Terminal State Lock!)
+          (isAssignedToCurrentUser(existing()) &&
+            existing().status != 'completed' &&
+            incoming().status == 'completed' &&
+            incoming().completedAt == request.time &&
+            incoming().workerUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'completedAt', 'errorNote', 'workerUid', 'updatedAt'])) ||
+          // Tier 2 Action B: Assigned Worker flags an image retrieval error on an unfinished task
+          (isAssignedToCurrentUser(existing()) &&
+            existing().status != 'completed' &&
+            incoming().status == 'error' &&
+            incoming().completedAt == null &&
+            incoming().workerUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'errorNote', 'workerUid', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(assignmentId) && isAdmin();
+    }
+
+    // 8. /completions/{completionId} — Immutable completion audit log (anti-duplicate)
+    match /completions/{completionId} {
+      allow get: if isValidId(completionId) && (
+        isAdmin() ||
+        (isVerifiedUser() && (existing().workerUid == request.auth.uid || existing().workerEmail == userEmailLower()))
+      );
+
+      allow list: if isAdmin() || (
+        isVerifiedUser() && (resource.data.workerUid == request.auth.uid || resource.data.workerEmail == userEmailLower())
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(completionId) &&
+        isValidCompletionRecord(incoming()) &&
+        incoming().id == completionId &&
+        incoming().completedAt == request.time && (
+          isAdmin() || (
+            incoming().workerUid == request.auth.uid &&
+            incoming().workerEmail == userEmailLower() &&
+            // Pillar 7 Atomicity Guarantee: Parent assignment must exist and transition to completed in the same batch
+            getAfter(/databases/$(database)/documents/assignments/$(incoming().assignmentId)).data.status == 'completed' &&
+            getAfter(/databases/$(database)/documents/assignments/$(incoming().assignmentId)).data.workerUid == request.auth.uid &&
+            getAfter(/databases/$(database)/documents/assignments/$(incoming().assignmentId)).data.batchId == incoming().batchId &&
+            getAfter(/databases/$(database)/documents/assignments/$(incoming().assignmentId)).data.postId == incoming().postId &&
+            getAfter(/databases/$(database)/documents/assignments/$(incoming().assignmentId)).data.workerId == incoming().workerId
+          )
+        );
+
+      // Immutable for workers; admin can delete/cleanup if reopening a batch
+      allow update: if false;
+      allow delete: if isValidId(completionId) && isAdmin();
+    }
+  }
+}

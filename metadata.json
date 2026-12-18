@@ -1,0 +1,6 @@
+{
+  "name": "FAHD WORKFLOW MANAGER",
+  "description": "Daily task workflow platform connected to Google Sheets and Google Drive for distributing image and comment posts to assigned workers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
